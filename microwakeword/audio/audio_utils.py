@@ -14,12 +14,9 @@
 # limitations under the License.
 
 import numpy as np
-import tensorflow as tf
 import webrtcvad
 
-from tensorflow.lite.experimental.microfrontend.python.ops import (
-    audio_microfrontend_op as frontend_op,
-)
+
 from scipy.io import wavfile
 
 from pymicro_features import MicroFrontend
@@ -63,25 +60,31 @@ def generate_features_for_clip(
 
         return np.array(features).astype(np.float32)
 
-    with tf.device("/cpu:0"):
-        # The default settings match the TFLM preprocessor settings.
-        # Preproccesor model is available from the tflite-micro repository, accessed December 2023.
-        micro_frontend = frontend_op.audio_microfrontend(
-            tf.convert_to_tensor(audio_samples),
-            sample_rate=16000,
-            window_size=30,
-            window_step=step_ms,
-            num_channels=40,
-            upper_band_limit=7500,
-            lower_band_limit=125,
-            enable_pcan=True,
-            min_signal_remaining=0.05,
-            out_scale=1,
-            out_type=tf.uint16,
+    else:
+        import tensorflow as tf
+        from tensorflow.lite.experimental.microfrontend.python.ops import (
+            audio_microfrontend_op as frontend_op,
         )
 
-        spectrogram = micro_frontend.numpy()
-        return spectrogram
+        with tf.device("/cpu:0"):
+            # The default settings match the TFLM preprocessor settings.
+            # Preproccesor model is available from the tflite-micro repository, accessed December 2023.
+            micro_frontend = frontend_op.audio_microfrontend(
+                tf.convert_to_tensor(audio_samples),
+                sample_rate=16000,
+                window_size=30,
+                window_step=step_ms,
+                num_channels=40,
+                upper_band_limit=7500,
+                lower_band_limit=125,
+                enable_pcan=True,
+                min_signal_remaining=0.05,
+                out_scale=1,
+                out_type=tf.uint16,
+            )
+
+            spectrogram = micro_frontend.numpy()
+            return spectrogram
 
 
 def save_clip(audio_samples: np.ndarray, output_file: str) -> None:
