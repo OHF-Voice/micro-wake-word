@@ -248,7 +248,7 @@ def tf_model_accuracy(
 
             result = model(tf.convert_to_tensor(spectrogram_features, dtype=tf.float32))
 
-            prediction = result.numpy()[0][0] > 0.5
+            prediction = np.array(result)[0][0] > 0.5
             if sample_ground_truth == prediction:
                 if sample_ground_truth:
                     true_positives += 1
@@ -388,7 +388,7 @@ def tflite_streaming_model_roc(
 
     path = os.path.join(config["train_dir"], folder)
     with open(os.path.join(path, accuracy_name), "wt") as fd:
-        auc = np.trapz(y_coordinates, x_coordinates)
+        auc = np.trapezoid(y_coordinates, x_coordinates)
         auc_string = "AUC {:.5f}".format(auc)
         logging.info(auc_string)
         fd.write(auc_string + "\n")

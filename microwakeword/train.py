@@ -23,6 +23,24 @@ from absl import logging
 import numpy as np
 import tensorflow as tf
 
+def _to_numpy(val):
+    """Convert TF tensor, numpy array, or python scalar to a python float."""
+    if hasattr(val, 'numpy') and not isinstance(val, (np.ndarray, np.generic)):
+        val = val.numpy()
+    if isinstance(val, (np.ndarray, np.generic)):
+        arr = np.asarray(val)
+        if arr.size == 1:
+            return float(arr.flat[0])
+        return float(arr.sum())
+    return float(val)
+
+
+def _to_numpy_array(val):
+    """Convert TF tensor to numpy array, preserving shape for per-threshold metrics."""
+    if hasattr(val, 'numpy') and not isinstance(val, (np.ndarray, np.generic)):
+        val = val.numpy()
+    return np.asarray(val, dtype=np.float64)
+
 from tensorflow.python.util import tf_decorator
 
 
@@ -70,7 +88,7 @@ def validate_nonstreaming(config, data_processor, model, test_set):
     metrics["ambient_false_positives_per_hour"] = 0
     metrics["average_viable_recall"] = 0
 
-    test_set_fp = result["fp"].numpy()
+    test_set_fp = _to_numpy_array(result["fp"])
 
     if data_processor.get_mode_size("validation_ambient") > 0:
         (
@@ -101,9 +119,9 @@ def validate_nonstreaming(config, data_processor, model, test_set):
 
         # Other than the false positive rate, all other metrics are accumulated across
         # both test sets
-        all_true_positives = ambient_predictions["tp"].numpy()
-        ambient_false_positives = ambient_predictions["fp"].numpy() - test_set_fp
-        all_false_negatives = ambient_predictions["fn"].numpy()
+        all_true_positives = _to_numpy_array(ambient_predictions["tp"])
+        ambient_false_positives = _to_numpy_array(ambient_predictions["fp"]) - test_set_fp
+        all_false_negatives = _to_numpy_array(ambient_predictions["fn"])
 
         metrics["auc"] = ambient_predictions["auc"]
         metrics["loss"] = ambient_predictions["loss"]
@@ -151,7 +169,7 @@ def validate_nonstreaming(config, data_processor, model, test_set):
 
         # Use trapezoid rule to estimate the area under the curve, then divide by 2.0 to get the average recall
         average_viable_recall = (
-            np.trapz(np.flip(y_coordinates), np.flip(x_coordinates)) / 2.0
+            np.trapezoid(np.flip(y_coordinates), np.flip(x_coordinates)) / 2.0
         )
 
         metrics["recall_at_no_faph"] = recall_at_no_faph
